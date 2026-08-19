@@ -145,8 +145,12 @@ class RoomServer:
                         room_settings = rs.get("settings", {})
                         break
 
-                # Use room-specific name and location
-                node_name = room_settings.get("room_name", room_name)
+                # Use room-specific name and location. The settings key is
+                # `node_name`, same as every other advert path
+                # (api_endpoints.send_room_server_advert, main.py's scheduler);
+                # `room_name` here is not a documented setting, so this always
+                # fell back to the identity name and ignored the configured one.
+                node_name = room_settings.get("node_name", room_name)
                 latitude = room_settings.get("latitude", 0.0)
                 longitude = room_settings.get("longitude", 0.0)
 

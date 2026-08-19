@@ -234,6 +234,50 @@ async def test_room_server_send_advert_callback_returns_false_on_inject_failure(
     injector.assert_awaited_once()
 
 
+@pytest.mark.asyncio
+async def test_room_server_send_advert_uses_configured_node_name():
+    """The advert must carry settings["node_name"], the key every other advert
+    path uses (api_endpoints.send_room_server_advert, main.py's scheduler).
+    Reading an undocumented "room_name" here made the CLI `advert` command
+    announce the identity name instead, so the same room appeared on the mesh
+    under two different names depending on what triggered the advert."""
+    config = {
+        "identities": {
+            "room_servers": [
+                {
+                    "name": "room-alpha",
+                    "settings": {"node_name": "Room Alpha", "latitude": 1.0, "longitude": 2.0},
+                }
+            ]
+        }
+    }
+
+    injector = AsyncMock(return_value=True)
+    rs = RoomServer(
+        room_hash=0x34,
+        room_name="room-alpha",
+        local_identity=_FakeIdentity(b"R" * 32),
+        sqlite_handler=_FakeDB(),
+        packet_injector=injector,
+        acl=_FakeACL(),
+        config_path="/tmp/room.yaml",
+        config=config,
+        config_manager=SimpleNamespace(),
+    )
+
+    packet = SimpleNamespace()
+    with patch(
+        "openhop_core.protocol.PacketBuilder.create_advert", return_value=packet
+    ) as create_advert:
+        ok = await rs.cli.send_advert_callback()
+
+    assert ok is True
+    kwargs = create_advert.call_args.kwargs
+    assert kwargs["name"] == "Room Alpha"
+    assert kwargs["lat"] == 1.0
+    assert kwargs["lon"] == 2.0
+
+
 def test_room_server_init_caps_max_posts_to_hard_limit():
     rs = _make_room_server(max_posts=MAX_UNSYNCED_POSTS + 50)
     assert rs.max_posts == MAX_UNSYNCED_POSTS
